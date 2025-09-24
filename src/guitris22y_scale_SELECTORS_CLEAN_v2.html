@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Guitrix 21g — v10 (FRET menu oficial + botonera)</title>
+<style>
+  :root{ --W:844px; --H:390px; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:#0b0f12; color:#e8eef2; font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; display:flex; align-items:center; justify-content:center; min-height:100vh; }
+  .frame{ width:var(--W); background:#0f1519; border:1px solid #1e2a32; border-radius:14px; box-shadow:0 8px 24px rgba(0,0,0,.35); overflow:hidden; }
+  .view{ display:none; } .view.active{ display:block; }
+
+  /* HOME mínima */
+  .menu{ padding:16px; }
+  .menu h1{ font-size:18px; margin:0 0 10px; color:#cde0ea; }
+  .panel{ background:#0c1216; border:1px solid #1f2a33; border-radius:12px; padding:12px; margin-bottom:10px; }
+  .row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .chip{ user-select:none; cursor:pointer; border:1px solid #33424c; border-radius:999px; padding:6px 10px; font-size:12px; background:#0f161b; color:#cfe3ed; }
+  .chip.active{ background:#ff9f1a; border-color:#ff9f1a; color:#111; }
+  .cta{ background:#29b77f; color:#071014; border:none; border-radius:10px; padding:10px 16px; font-weight:600; cursor:pointer; }
+  .muted{ color:#96abb7; font-size:12px; }
+  .menu footer{ display:flex; justify-content:flex-end; }
+
+  /* GAME */
+  .game{ position:relative; width:var(--W); height:var(--H); background:#fff; }
+  .bg-beige{ position:absolute; inset:0; background:url("fondos/fondo_base.svg") center/cover no-repeat; z-index:0; }
+  .fret-rect{ position:absolute; top:95px; left:27.75px; width:48.5px; height:245px; z-index:2; transform:translate3d(0,0,0); }
+  .guide-dark-wrap{ position:absolute; inset:0; z-index:3; pointer-events:none; }
+  .fret-numbers{ position:absolute; top:0; left:0; width:100%; z-index:4; }
+  .fret-numbers-white{ position:absolute; top:0; left:0; width:100%; z-index:4; filter:brightness(0) invert(1); clip-path:inset(0 100% 0 0); }
+  .bg-strings{ position:absolute; inset:0; background:url("fondos/fondo cuerdas 3d.png") center/cover no-repeat; z-index:6; pointer-events:none; }
+  .shadow-layer{ position:absolute; inset:0; z-index:5; pointer-events:none; mix-blend-mode:multiply; }
+  .shadow-layer img{ mix-blend-mode:multiply; }
+  .piece3d{ position:absolute; width:32px; height:32px; z-index:8; display:none; }
+  .hud{ position:absolute; right:8px; top:8px; background:rgba(0,0,0,.6); border:1px solid #33424c; padding:6px 10px; border-radius:8px; font-size:11px; white-space:nowrap; z-index:20; }
+  .status{ position:absolute; left:50%; transform:translateX(-50%); bottom:8px; background:rgba(0,0,0,.6); border:1px solid #33424c; padding:6px 10px; border-radius:8px; font-size:11px; z-index:20; }
+
+  /* FRET button strip (SVG oficiales) */
+  #fretButtons{ position:absolute; left:0; top:0; width:100%; height:70px; z-index:25; pointer-events:none; }
+  #fretButtons img{ position:absolute; top:25px; height:32px; width:auto; pointer-events:auto; user-select:none; -webkit-user-drag:none; }
+
+/* SCALE button strip (SVG oficiales) */
+  #scaleButtons{ position:absolute; left:0; top:0; width:100%; height:70px; z-index:26; pointer-events:none; display:none; }
+  #scaleButtons img{ position:absolute; top:25px; height:32px; width:auto; pointer-events:auto; user-select:none; -webkit-user-drag:none; }
+/* Botonera (Home + Play/Pause) */
+  #uiButtons{ position:absolute; left:0; top:0; width:100%; height:70px; z-index:40; pointer-events:none; }
+  #uiButtons img{ position:absolute; height:32px; width:auto; pointer-events:auto; user-select:none; -webkit-user-drag:none; }
+  #btnHome{ left:718px; top:25px; }
+  #btnPlayPause{ left:754px; top:25px; height:40px !important; width:40px !important; }
+
+  .lock{ position:absolute; z-index:8; }
+  .grey{ position:absolute; z-index:4; }
+
+  .err32{ position:absolute; z-index:9; }
+
+  /* Botón Guía (toggle referencia) */
+  #btnGuide{ position:absolute; left:682px; top:25px; height:32px !important; width:32px !important; }
+
+  
+  /* Guías y elementos fijos (coordenadas top-left basadas en leftFor/topFor) */
+  .guideRed,.ref,.red30,.grey,.lock,.auto,.piece3d,.err32{
+    position:absolute; width:32px; height:32px; display:flex; align-items:center; justify-content:center; pointer-events:none;
+  }
+  .ref{ z-index:1; opacity:1; }
+  .guideRed{ z-index:1; opacity:1; }
+  .red30{ z-index:4; opacity:.30; }
+  .grey{ z-index:4; opacity:.80; }
+  .lock{ z-index:6; }
+  .auto{ z-index:6; }
+  .piece3d{ z-index:7; }
+  .err32{ z-index:8; }
+  .guideRed img,.ref img,.red30 img,.grey img,.lock img,.auto img,.piece3d img,.err32 img{ width:32px; height:32px; display:block; }
+
+  /* Ocultar textos HUD/Status en pantalla de juego */
+  #hud, #status { display: none !important; }
+
+@font-face{ font-family:'RopaSoftPTT-3'; src:url('fuentes_guitrix/RopaSoftPTT-Regular3.otf') format('opentype'); font-display:swap; }
+@font-face{ font-family:'RopaSoftPTT-13'; src:url('fuentes_guitrix/RopaSoftPTT-Regular13.otf') format('opentype'); font-display:swap; }
+
+/* === SCALE Selectors (clean) === */
+#scaleMenu.scale-menu{ position:absolute; left:0; top:0; width:220px; height:70px; display:none; z-index:26; pointer-events:none; }
+#scaleMenu .selector{ position:absolute; pointer-events:auto; }
+#scaleMenu .s{ left:50px; top:25px; width:107px; height:32px; }
+#scaleMenu .k{ left:161px; top:25px; width:32px; height:32px; }
+#scaleMenu .selector label{ position:absolute; top:-18px; left:0; font:13px/19px 'RopaSoftPTT-3', system-ui, sans-serif; opacity:.85; }
+
+/* custom scale dropdown (no shadow) */
+#scaleSelect.cs{ position:absolute; left:0; top:0; width:107px; height:32px; }
+#scaleSelect .cs-box{
+  width:107px; height:32px; border-radius:16px; background:#fff;
+  display:flex; align-items:center; padding:0 10px; cursor:pointer; border:1px solid rgba(0,0,0,.15);
+}
+#scaleSelect .cs-value{ font-family:'RopaSoftPTT-13', system-ui, sans-serif; font-size:13px; line-height:19px; color:#2e3335; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#scaleSelect .cs-panel{
+  position:absolute; left:0; top:0; width:107px; height:0; overflow:hidden;
+  background:#fff; border-radius:16px; transition:height 140ms ease; display:flex; flex-direction:column; border:1px solid rgba(0,0,0,.15);
+}
+#scaleSelect[aria-expanded="true"] .cs-panel{ height:262px; }
+#scaleSelect .cs-header{ padding:6px 10px 0 10px; color:#7b8a8f; font-family:'RopaSoftPTT-3', system-ui, sans-serif; font-size:13px; line-height:19px; }
+#scaleSelect .cs-list{ list-style:none; margin:4px 0 6px 0; padding:0 10px; overflow:auto; flex:1 1 auto; }
+#scaleSelect .cs-list li{ padding:0; cursor:pointer; user-select:none; font-family:'RopaSoftPTT-13', system-ui, sans-serif; font-size:13px; line-height:19px; color:#627379; white-space:nowrap; }
+#scaleSelect .cs-list li.active{ font-family:'RopaSoftPTT-3', system-ui, sans-serif; color:#2e3335; }
+
+/* Key */
+#selKey{ width:100%; height:100%; border:1px solid rgba(0,0,0,.15); border-radius:16px; background:#fff; text-align:center; font:13px/19px 'RopaSoftPTT-13', system-ui, sans-serif; outline:none; }
+</style>
+</head>
+<body>
+<div class="frame">
+<!-- HOME -->
+<section class="view menu active" id="menuView">
+<h1>Guitris · Inicio</h1>
+<div class="panel">
+<div class="row" id="modeRow">
+<span class="muted">Modo:</span>
+<button class="chip active" data-mode="FRET">FRET</button>
+<button class="chip" data-mode="SCALE">SCALE</button>
+</div>
+</div>
+<footer><button class="cta" id="playFromMenu">Jugar</button></footer>
+</section>
+<!-- GAME -->
+<section class="view game" id="gameView"><div aria-hidden="true" class="scale-menu" id="scaleMenu"><div class="selector s"><div aria-expanded="false" aria-haspopup="listbox" class="cs" id="scaleSelect" role="combobox"><div aria-label="Scale selector" class="cs-box" role="button"><span class="cs-value"></span></div><div class="cs-panel" role="listbox" tabindex="-1"><div class="cs-header">Scale</div><ul class="cs-list"></ul></div></div><select id="selScale" style="display:none;"></select></div><div class="selector k"><label for="selKey">Key</label><select id="selKey"></select></div></div>
+<div class="bg-beige"></div>
+<img alt="fret rect" class="fret-rect" id="fretRect" src="fondos/rectangulo traste1.svg"/>
+<div class="guide-dark-wrap" id="guideDarkWrap"></div>
+<img alt="fret numbers" class="fret-numbers" id="fretNumbers" src="fondos/fondo_numeros traste_1.svg"/>
+<img alt="fret numbers white" class="fret-numbers-white" id="fretNumbersWhite" src="fondos/fondo_numeros traste_1.svg"/>
+<div class="bg-strings"></div>
+<div class="shadow-layer" id="shadowLayer"></div>
+<div id="fretButtons"></div>
+<div id="scaleButtons"></div>
+<div id="uiButtons">
+<img alt="Home" id="btnHome" src="botonera/botonera_home.svg"/>
+<img alt="Guía" id="btnGuide" src="botonera/botonera_guia_OFF.svg"/>
+<img alt="Play" id="btnPlayPause" src="botonera/botonera_play.svg"/>
+</div>
+<div class="piece3d" id="piece"></div>
+<div class="hud" id="hud">Listo</div>
+<div class="status" id="status">Listo</div>
+</section>
+</div>
+<script>
+/* ===== Config y Home ===== */
+const Config = JSON.parse(localStorage.getItem('guitrisConfig')||'null') || {
+  mode:'FRET', incognito:false,
+  FRET:{ notesAll:true, notes:[] },
+  SCALE:{ scale:'C major (Ionian)', variant:'Basic' }
+};
+function saveCfg(){ localStorage.setItem('guitrisConfig', JSON.stringify(Config)); }
+
+const menuView = document.getElementById('menuView');
+const gameView = document.getElementById('gameView');
+document.querySelectorAll('#modeRow .chip[data-mode]').forEach(b=>{
+  if(b.dataset.mode===Config.mode) b.classList.add('active');
+  b.onclick=()=>{
+    document.querySelectorAll('#modeRow .chip[data-mode]').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    Config.mode=b.dataset.mode; saveCfg();
+    renderFretMenuVisibility(); // por si cambia a SCALE
+  };
+});
+document.getElementById('playFromMenu').onclick=()=>{ menuView.classList.remove('active'); gameView.classList.add('active'); enterFinished(); };
+// Allow clicking on empty space in Home to start game
+menuView.addEventListener('click', (e)=>{
+  if (e.target.closest('.panel, .chip, .cta')) return; // ignore clicks on controls
+  menuView.classList.remove('active'); gameView.classList.add('active'); enterFinished();
+});
+
+
+/* ===== Motor base ===== */
+const START_X=804, START_Y=209, STEP_X=48;
+const LINES_X=[36,84,132,180,228,276,324,372,420,468,516,564,612];
+const Y_POS=[139,174,209,244,279,314];
+const SCALE_STEPS=['C','Csus','D','Dsus','E','F','Fsus','G','Gsus','A','Asus','B'];
+const OPEN_1to6=['E','B','G','D','A','E'];
+function noteAt(r,c){ const i=SCALE_STEPS.indexOf(OPEN_1to6[r]); return SCALE_STEPS[(i+c)%12]; }
+const DEGREE_NUM={'C':1,'D':2,'E':3,'F':4,'G':5,'A':6,'B':7};
+
+let STATE='FINISHED', VARIANT=Config.SCALE.variant;
+let fret=0, attempt=0, fx=START_X, fy=START_Y, inFlight=false, processing=false, currentSymbol=null;
+
+const pieceEl=document.getElementById('piece');
+const statusEl=document.getElementById('status');
+const hud=document.getElementById('hud');
+const fretRect=document.getElementById('fretRect');
+const fretNumbersWhite=document.getElementById('fretNumbersWhite');
+const guideDarkWrap=document.getElementById('guideDarkWrap');
+const shadowLayer=document.getElementById('shadowLayer');
+
+/* Fret rect animation */
+const __FRET_STEP__=48, __FRET_START_X__=27.75, __FRET_RECT_W__=48.5;
+function updateWhiteNumbersClipAtX(x){ const rightCut = Math.max(0, (gameView.clientWidth - (x + __FRET_RECT_W__))); const leftCut  = Math.max(0, x); const clip = `inset(0px ${rightCut}px 0px ${leftCut}px)`; fretNumbersWhite.style.clipPath=clip; fretNumbersWhite.style.webkitClipPath=clip; }
+function updateGuideDarkClipAtX(x){ const rightCut = Math.max(0, (gameView.clientWidth - (x + __FRET_RECT_W__))); const leftCut  = Math.max(0, x); const clip = `inset(0px ${rightCut}px 0px ${leftCut}px)`; guideDarkWrap.style.clipPath=clip; guideDarkWrap.style.webkitClipPath=clip; }
+function setFretVisualX(x){ const qx=Math.round(x); const dx=qx-__FRET_START_X__; fretRect.style.transform=`translate3d(${dx}px,0,0)`; updateWhiteNumbersClipAtX(qx); updateGuideDarkClipAtX(qx); }
+function updateFretRectPosition(){ setFretVisualX(__FRET_START_X__ + fret*__FRET_STEP__); }
+
+/* Helpers */
+function leftFor(c){ return LINES_X[c]; } function topFor(r){ return Y_POS[r]; }
+function img(url,alt=''){ const im=new Image(32,32); im.src=url; im.alt=alt; return im; }
+function buildNoteDisc(symbol){ const s=(symbol||'').toLowerCase(); const disc=new Image(32,32); disc.src=`fichas/notas/${s}.png`; disc.alt=symbol; disc.style.position='absolute'; disc.style.left='50%'; disc.style.top='50%'; disc.style.transform='translate(-50%,-50%)'; return disc; }
+function buildNoteWrap(disc){ const w=document.createElement('div'); w.style.position='absolute'; w.style.left='0'; w.style.top='0'; w.style.width='32px'; w.style.height='32px'; if(disc) w.appendChild(disc); return w; }
+function ensureActiveShadow(){ let sh=document.getElementById('activeShadow'); if(!sh){ sh=document.createElement('div'); sh.id='activeShadow'; sh.style.position='absolute'; sh.style.left='0'; sh.style.top='0'; sh.style.width='32px'; sh.style.height='32px'; const im=new Image(116,42); im.src='fichas/notas/ficha sombra.png'; im.alt='shadow'; im.style.mixBlendMode='multiply'; im.style.mixBlendMode='multiply'; im.style.position='absolute'; im.style.left='50%'; im.style.top='50%'; im.style.transform='translate(-50%,-50%)'; im.style.width='116px'; im.style.height='42px'; sh.appendChild(im); shadowLayer.appendChild(sh);} return sh; }
+function moveActiveShadow(x,y){ const sh=ensureActiveShadow(); sh.style.left=Math.round(x)+'px'; sh.style.top=Math.round(y)+'px'; }
+function hideActiveShadow(){ const sh=document.getElementById('activeShadow'); if(sh) sh.remove(); }
+function addLockShadowAt(x,y){ const wrap=document.createElement('div'); wrap.style.position='absolute'; wrap.style.left=Math.round(x)+'px'; wrap.style.top=Math.round(y)+'px'; wrap.style.width='32px'; wrap.style.height='32px'; const im=new Image(116,42); im.src='fichas/notas/ficha sombra.png'; im.alt='shadow'; im.style.mixBlendMode='multiply'; im.style.mixBlendMode='multiply'; im.style.position='absolute'; im.style.left='50%'; im.style.top='50%'; im.style.transform='translate(-50%,-50%)'; im.style.width='116px'; im.style.height='42px'; wrap.appendChild(im); shadowLayer.appendChild(wrap); return wrap; }
+
+/* Board */
+const symbol=Array.from({length:6},()=>Array(13).fill(null));
+const inScale=Array.from({length:6},()=>Array(13).fill(false));
+const isTonic=Array.from({length:6},()=>Array(13).fill(false));
+for(let r=0;r<6;r++) for(let c=0;c<13;c++){ const s=noteAt(r,c); symbol[r][c]=s; inScale[r][c]= new Set(['C','D','E','F','G','A','B']).has(s); isTonic[r][c]=(s==='C'); }
+const placed=Array.from({length:6},()=>Array(13).fill(false));
+function addLock(r,c,child){
+  const d=document.createElement('div');
+  d.className='lock';
+  d.dataset.row=r; d.dataset.col=c;
+  d.style.position='absolute'; d.style.left=leftFor(c)+'px'; d.style.top=topFor(r)+'px';
+  d.style.width='32px'; d.style.height='32px'; d.style.overflow='visible';
+  if(child) d.appendChild(child);
+  gameView.appendChild(d);
+  placed[r][c]=true;
+}
+function addGreyNote(r,c){
+  const g=document.createElement('div');
+  g.className='grey';
+  g.dataset.row=r; g.dataset.col=c;
+  g.style.position='absolute'; g.style.left=leftFor(c)+'px'; g.style.top=topFor(r)+'px';
+  g.style.width='32px'; g.style.height='32px'; g.style.overflow='visible';
+  const im=new Image(32,32); im.src='fichas/especiales/fichagris.svg'; im.alt='gris';
+  g.appendChild(im);
+  gameView.appendChild(g);
+}
+
+
+/* === Guide / Reference rendering === */
+const refLayer = document.getElementById('refLayer');
+function clearRefLayer(){ if(refLayer) refLayer.innerHTML=''; }
+function addRefAt(r,c,src){
+  if(!refLayer) return;
+  const w=document.createElement('div'); w.className='ref'; w.style.left=leftFor(c)+'px'; w.style.top=topFor(r)+'px';
+  const im=new Image(32,32); im.src=src; w.appendChild(im);
+  refLayer.appendChild(w);
+}
+function renderScaleGuide(){
+  clearRefs(); clearGuides();
+  if(Config.mode!=='SCALE') return;
+  if(Config.incognito) return; // Guía OFF: nada
+  const V = Config.SCALE.variant;
+  if(V==='Basic'){ // Shape: tónicas con icono de referencia
+    for(let r=0;r<6;r++) for(let c=0;c<13;c++) if(isTonic[r][c]) addRefShapeTonic(r,c);
+  } else if (V==='Tónica' || V==='Notas' || V==='Grados'){
+    for(let r=0;r<6;r++) for(let c=0;c<13;c++) if(inScale[r][c]) addRefAt(r,c);
+  }
+}
+
+/* === Guía/Referencias — helper con mismas coordenadas que el motor (top-left) === */
+function addEl(cls,x,y,child,toDarkWrap){
+  const d=document.createElement('div');
+  d.className=cls;
+  d.style.position='absolute'; d.style.left=Math.round(x)+'px'; d.style.top=Math.round(y)+'px';
+  d.style.width='32px'; d.style.height='32px'; d.style.overflow='visible';
+  if(child) d.appendChild(child);
+  const wrap = (toDarkWrap || cls==='gdark') ? document.getElementById('guideDarkWrap') : gameView;
+  (wrap||gameView).appendChild(d);
+  return d;
+}
+function addGuideTonic(r,c){
+  addEl('guideRed', leftFor(c), topFor(r), img('fichas/especiales/ficharoja.svg','tonica-guia'));
+}
+
+function addRefShapeTonic(r,c){
+  // Draw tonic ref icon and the darkened-under-fret overlay (same behavior as other modes)
+  addEl('ref', leftFor(c), topFor(r), img('fichas/especiales/ficharef.svg','ref-shape'));
+  addEl('gdark', leftFor(c), topFor(r), img('fichas/especiales/fichaguia-traste.svg','ref'), true);
+}
+function addRefAt(r,c){
+  addEl('ref', leftFor(c), topFor(r), img('fichas/especiales/ficharef.svg','ref'));
+  addEl('gdark', leftFor(c), topFor(r), img('fichas/especiales/fichaguia-traste.svg','ref'), true);
+}
+function clearGuides(){ document.querySelectorAll('.guideRed').forEach(n=>n.remove()); }
+function clearRefs(){ document.querySelectorAll('.ref,.gdark,.red30').forEach(n=>n.remove()); }
+/* Planning */
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function computePlanForFret(f){
+  if (Config.mode==='FRET'){
+    const arr=[];
+    for(let r=0;r<6;r++){ const n=symbol[r][f]; if (Config.FRET.notesAll || Config.FRET.notes.includes(n)) arr.push(n); }
+    return shuffle(arr);
+  }
+  if (Config.SCALE.variant==='Basic'){
+  const arr=[];
+  for(let r=0;r<6;r++){
+    if(inScale[r][f]){
+      arr.push(isTonic[r][f] ? 'RED' : 'GREY');
+    }
+  }
+  return shuffle(arr);
+}
+
+  if (Config.SCALE.variant==='Tónica'){ const arr=[]; for(let r=0;r<6;r++) if(inScale[r][f]&&isTonic[r][f]) arr.push('RED'); return shuffle(arr); }
+  if (Config.SCALE.variant==='Notas'){ const arr=[]; for(let r=0;r<6;r++) if(inScale[r][f]) arr.push(symbol[r][f]); return shuffle(arr); }
+  if (Config.SCALE.variant==='Grados'){ const arr=[]; for(let r=0;r<6;r++) if(inScale[r][f]) arr.push(DEGREE_NUM[symbol[r][f]]); return shuffle(arr); }
+  return [];
+}
+
+/* Skip frets (FRET) */
+function isPlayableFret(f){ if (Config.mode!=='FRET') return true; if (Config.FRET.notesAll) return true; for(let r=0;r<6;r++){ const n=symbol[r][f]; if (Config.FRET.notes.includes(n)) return true; } return false; }
+function findNextPlayableFret(from){ let f=from; while(f<13 && !isPlayableFret(f)) f++; return f; }
+
+/* HUD */
+function updateHUD(){ hud.textContent = `Modo:${Config.mode} · Incógnito:${Config.incognito?'ON':'OFF'} · Estado:${STATE} · Fret ${fret}/12`; }
+
+/* Game flow */
+function setPieceSprite(){
+  pieceEl.innerHTML=''; const wrap=buildNoteWrap();
+  if (Config.mode==='FRET' || (Config.mode==='SCALE' && Config.SCALE.variant==='Notas')){ wrap.appendChild(buildNoteDisc(currentSymbol)); moveActiveShadow(fx,fy); }
+  else if (Config.mode==='SCALE' && (Config.SCALE.variant==='Basic' || Config.SCALE.variant==='Tónica')){ wrap.appendChild(img(currentSymbol==='RED'?'fichas/especiales/especial_tonica.png':'fichas/especiales/especial_shape.png',currentSymbol)); moveActiveShadow(fx,fy); }
+  else { wrap.appendChild(img(`fichas/grados/${currentSymbol}.png`,'grado'+currentSymbol)); moveActiveShadow(fx,fy); }
+  pieceEl.appendChild(wrap); pieceEl.style.display='flex';
+}
+function placePiece(){ pieceEl.style.left=fx+'px'; pieceEl.style.top=fy+'px'; if (Config.mode==='FRET' || (Config.mode==='SCALE')) { moveActiveShadow(fx, fy); } }
+function hidePiece(){ pieceEl.style.display='none'; pieceEl.innerHTML=''; hideActiveShadow(); }
+
+let plan=[];
+function spawnAttempt(){
+  if (attempt>=plan.length){
+    if (Config.mode==='FRET' && !Config.incognito){
+      for(let r=0;r<6;r++){ if(!placed[r][fret]){ const n=symbol[r][fret]; if(!Config.FRET.notesAll && !Config.FRET.notes.includes(n)) addGreyNote(r,fret); } }
+    }
+    
+    // FRET guide behavior: if Guide OFF (incognito=true), al pasar de traste quitamos notas del traste anterior
+    if (Config.mode==='FRET' && Config.incognito){
+      const prev=fret;
+      document.querySelectorAll('.lock,.grey').forEach(el=>{ if(+(el.dataset.col||-1)===prev) el.remove(); });
+    }
+
+    let next=findNextPlayableFret(fret+1); fret=next; if (fret>=13){ finish(); return; } attempt=0; updateFretRectPosition(); plan=computePlanForFret(fret); updateHUD(); spawnAttempt(); return;
+  }
+  currentSymbol=plan[attempt]; setPieceSprite(); fx=START_X; fy=START_Y; inFlight=true; processing=false; placePiece(); updateHUD();
+}
+function captureNow(){
+  if(!(STATE==='RUNNING'||STATE==='PAUSED')) return;
+  if(!inFlight||processing) return; processing=true; inFlight=false;
+  const row=Y_POS.indexOf(fy), tx=leftFor(fret); let ok=false;
+  if(row!==-1 && !placed[row][fret]){
+    if (Config.mode==='FRET'){ ok=(symbol[row][fret]===currentSymbol); if(ok){ addLock(row,fret,buildNoteDisc(currentSymbol)); addLockShadowAt(tx,topFor(row)); } }
+    else if (Config.mode==='SCALE'){ const V=Config.SCALE.variant;
+      if (V==='Basic'){ if(currentSymbol==='RED'){ ok=isTonic[row][fret]; if(ok){ addLock(row,fret,img('fichas/especiales/especial_tonica.png','tonica')); addLockShadowAt(tx,topFor(row)); } }
+        else { ok=inScale[row][fret] && !isTonic[row][fret]; if(ok){ addLock(row,fret,img('fichas/especiales/especial_shape.png','escala')); addLockShadowAt(tx,topFor(row)); } } }
+      if (V==='Tónica'){ ok=inScale[row][fret] && isTonic[row][fret]; if(ok){ addLock(row,fret,img('fichas/especiales/especial_tonica.png','tonica')); addLockShadowAt(tx,topFor(row)); } }
+      if (V==='Notas'){ ok=inScale[row][fret] && symbol[row][fret]===currentSymbol; if(ok){ addLock(row,fret,buildNoteDisc(currentSymbol)); addLockShadowAt(tx,topFor(row)); } }
+      if (V==='Grados'){ ok=inScale[row][fret] && DEGREE_NUM[symbol[row][fret]]===currentSymbol; if(ok){ addLock(row,fret,img(`fichas/grados/${currentSymbol}.png`,'grado'+currentSymbol)); addLockShadowAt(tx,topFor(row)); } }
+    }
+  }
+  if (!ok){
+    const y = (row!==-1) ? topFor(row) : topFor(2);
+    const wrap = addLockShadowAt(tx, y);
+    const err = document.createElement('div');
+    err.className='err32';
+    err.style.left = tx+'px';
+    err.style.top = y+'px';
+    err.style.width='32px'; err.style.height='32px';
+    const im = new Image(32,32); im.src='fichas/especiales/error.png'; im.alt='error';
+    err.appendChild(im); gameView.appendChild(err);
+    setTimeout(()=>{ try{ err.remove(); }catch(e){} try{ wrap.remove(); }catch(e){} }, 520);
+  }
+  hidePiece(); attempt++; setTimeout(()=>{ if(STATE==='RUNNING'||STATE==='PAUSED') spawnAttempt(); }, 160);
+}
+
+/* RAF movement */
+let last=0;
+function __unused_loop(ts){
+  if(STATE!=='RUNNING' || !inFlight){ last=ts; requestAnimationFrame(loop); return; }
+  if(!last) last=ts; const d=ts-last; last=ts;
+  const next=fx-STEP_X, target=leftFor(fret);
+  if(next<=target){ fx=target; hideActiveShadow(); hidePiece(); captureNow(); }
+  else { fx=next; placePiece(); statusEl.textContent='En curso'; }
+  requestAnimationFrame(loop);
+}
+
+
+/* === rAF scheduler a 1 paso/seg (mismo ritmo que versión estable) === */
+(function(){
+  let __raf=0, __last=0, __acc=0; const STEP_MS=1000;
+  function loop(ts){
+    if(!__last) __last=ts;
+    let d=ts-__last; if(d>200) d=200; __last=ts;
+    if(STATE!=='RUNNING' || !inFlight){ __acc=0; __raf=requestAnimationFrame(loop); return; }
+    __acc += d;
+    while(__acc>=STEP_MS){ try{ tick(); }catch(e){} __acc -= STEP_MS; }
+    __raf=requestAnimationFrame(loop);
+  }
+  window.startRafLoop = function(){
+    try{ cancelAnimationFrame(__raf); }catch(e){}
+    __last=0; __acc=0; __raf=requestAnimationFrame(loop);
+  };
+})();
+function tick(){
+  if (STATE!=='RUNNING' || !inFlight) return;
+  const target = leftFor(fret);
+  const next = fx - STEP_X;
+  if (next <= target){
+    fx = target;
+    hideActiveShadow();
+    hidePiece();
+    captureNow();
+  } else {
+    fx = next;
+    placePiece();
+    statusEl.textContent='En curso';
+  }
+}
+
+/* Menu FRET (SVG oficiales) */
+const FRET_BTN_SPEC = [
+  { id:'ALL',  x:50,  on:'menu_secundarios/menu_FRET/botonesON/buttonFRET_ALL_ON.svg',  off:'menu_secundarios/menu_FRET/botonesOFF/buttonFRET_ALL_off.svg' },
+  { id:'A',    x:86,  on:'menu_secundarios/menu_FRET/botonesON/buttonFRET_A_ON.svg',    off:'menu_secundarios/menu_FRET/botonesOFF/buttonFRET_A_off.svg' },
+  { id:'Asus', x:122, on:'menu_secundarios/menu_FRET/botonesON/buttonFRET_Asus_ON.svg', off:'menu_secundarios/menu_FRET/botonesOFF/buttonFRET_Asus_off.svg' },
+  { id:'B',    x:158, on:'menu_secundarios/menu_FRET/botonesON/buttonFRET_B_ON.svg',    off:'menu_secundarios/menu_FRET/botonesOFF/buttonFRET_B_off.svg' },
+  { id:'C',    x:194, on:'menu_secundarios/menu_FRET/botonesON/buttonFRET_C_ON.svg',    off:'menu_secundarios/menu_FRET/botonesOFF/buttonFRET_C_off.svg' },
+  { id:'Csus', x:230, on:'menu_secundarios/menu_FRET/botonesON/buttonFRET_Csus_ON.svg', off:'menu_secundarios/menu_FRET/botonesOFF/buttonFRET_Csus_off.svg' },
+  { id:'D',    x:266, on:'menu_secundarios/menu_FRET/botonesON/buttonFRET_D_ON.svg',    off:'menu_secundarios/menu_FRET/botonesOFF/buttonFRET_D_off.svg' },
+  { id:'Dsus', x:302, on:'menu_secundarios/menu_FRET/botonesON/buttonFRET_Dsus_ON.svg', off:'menu_secundarios/menu_FRET/botonesOFF/buttonFRET_Dsus_off.svg' },
+  { id:'E',    x:338, on:'menu_secundarios/menu_FRET/botonesON/buttonFRET_E_ON.svg',    off:'menu_secundarios/menu_FRET/botonesOFF/buttonFRET_E_off.svg' },
+  { id:'F',    x:374, on:'menu_secundarios/menu_FRET/botonesON/buttonFRET_F_ON.svg',    off:'menu_secundarios/menu_FRET/botonesOFF/buttonFRET_F_off.svg' },
+  { id:'Fsus', x:410, on:'menu_secundarios/menu_FRET/botonesON/buttonFRET_Fsus_ON.svg', off:'menu_secundarios/menu_FRET/botonesOFF/buttonFRET_Fsus_off.svg' },
+  { id:'G',    x:446, on:'menu_secundarios/menu_FRET/botonesON/buttonFRET_G_ON.svg',    off:'menu_secundarios/menu_FRET/botonesOFF/buttonFRET_G_off.svg' },
+  { id:'Gsus', x:482, on:'menu_secundarios/menu_FRET/botonesON/buttonFRET_Gsus_ON.svg', off:'menu_secundarios/menu_FRET/botonesOFF/buttonFRET_Gsus_off.svg' },
+];
+let fretBtnMap={};
+function renderFretButtons(){
+  const layer=document.getElementById('fretButtons'); layer.innerHTML=''; fretBtnMap={};
+  FRET_BTN_SPEC.forEach(spec=>{
+    const im=new Image(); im.draggable=false; im.style.left=spec.x+'px'; im.style.top='25px'; im.style.height='32px'; im.dataset.id=spec.id; im.alt=spec.id;
+    layer.appendChild(im); fretBtnMap[spec.id]=im; im.addEventListener('click', ()=> handleFretButton(spec.id));
+  });
+  updateFretButtonsVisual();
+}
+function updateFretButtonsVisual(){
+  const allOn = Config.FRET.notesAll && (Config.FRET.notes.length===0);
+  FRET_BTN_SPEC.forEach(spec=>{
+    if (spec.id==='ALL'){ fretBtnMap[spec.id].src = allOn ? spec.on : spec.off; }
+    else { const isOn = !allOn && Config.FRET.notes.includes(spec.id); fretBtnMap[spec.id].src = isOn ? spec.on : spec.off; }
+  });
+}
+function handleFretButton(id){
+  if (id==='ALL'){ Config.FRET.notesAll=true; Config.FRET.notes=[]; saveCfg(); updateFretButtonsVisual(); refreshAfterFretSelectionChange(); return; }
+  if (Config.FRET.notesAll){ Config.FRET.notesAll=false; Config.FRET.notes=[id]; }
+  else{ const i=Config.FRET.notes.indexOf(id); if(i>-1) Config.FRET.notes.splice(i,1); else Config.FRET.notes.push(id); if(Config.FRET.notes.length===0) Config.FRET.notesAll=true; }
+  saveCfg(); updateFretButtonsVisual(); refreshAfterFretSelectionChange();
+}
+function refreshAfterFretSelectionChange(){
+  if (Config.mode!=='FRET') return;
+  if (!isPlayableFret(fret)){ fret=findNextPlayableFret(fret); updateFretRectPosition(); }
+  plan = computePlanForFret(fret); if (STATE==='RUNNING') spawnAttempt(); updateHUD();
+}
+
+/* Visibility of FRET menu by state */
+function updateFretMenuVisibility(){
+  const layer=document.getElementById('fretButtons');
+  layer.style.display = (STATE==='FINISHED' && Config.mode==='FRET') ? 'block' : 'none';
+}
+function renderFretMenuVisibility(){ document.getElementById('fretButtons').style.display = (Config.mode==='FRET' ? 'block':'none'); }
+
+/* Botonera (Home + Play/Pause) */
+const btnHomeImg=document.getElementById('btnHome');
+const btnPlayPauseImg=document.getElementById('btnPlayPause');
+function updatePlayPauseIcon(){ if (STATE==='RUNNING'){ btnPlayPauseImg.src='botonera/botonera_pause.svg'; btnPlayPauseImg.alt='Pause'; } else { btnPlayPauseImg.src='botonera/botonera_play.svg'; btnPlayPauseImg.alt='Play'; } }
+btnHomeImg.addEventListener('click', ()=>{ resetGameBoard(); gameView.classList.remove('active'); menuView.classList.add('active'); STATE='FINISHED'; updatePlayPauseIcon(); });
+btnPlayPauseImg.addEventListener('click', ()=>{
+  if (STATE==='RUNNING'){ STATE='PAUSED'; }
+  else if (STATE==='PAUSED'){ STATE='RUNNING'; }
+  else if (STATE==='FINISHED'){ startRunFromConfig(); return; }
+  updatePlayPauseIcon(); updateFretMenuVisibility(); updateHUD();
+});
+
+
+
+function resetGameBoard(){
+  // remove dynamic elements (locks, greys, errors, active shadow, refs)
+  document.querySelectorAll('.lock,.grey,.err32,#activeShadow,.ref30,.ref50,.red30,.guideRed,.gdark').forEach(n=>{ try{ n.remove(); }catch(e){} });
+  shadowLayer.innerHTML='';
+  // reset arrays and cursors
+  for(let r=0;r<placed.length;r++) placed[r].fill(false);
+  fret = 0; attempt = 0; fx = START_X; fy = START_Y; inFlight = false; processing = false; currentSymbol = null;
+  setFretVisualX(__FRET_START_X__);
+  hidePiece();
+}
+
+/* Estado → icono */
+function onStateChange(){ updatePlayPauseIcon(); updateFretMenuVisibility(); updateHUD(); renderScaleGuide(); }
+
+/* Entradas */
+addEventListener('keydown',(e)=>{
+  if (!(STATE==='RUNNING'||STATE==='PAUSED')) return;
+  if (document.getElementById('fretButtons').style.display!=='none'){ /* no bloquea las teclas, solo info */ }
+  if (e.key==='ArrowUp'){ e.preventDefault(); let i=Y_POS.indexOf(fy); if(i===-1) i=2; if(i>0){ fy=Y_POS[i-1]; placePiece(); } }
+  else if (e.key==='ArrowDown'){ e.preventDefault(); let i=Y_POS.indexOf(fy); if(i===-1) i=2; if(i<Y_POS.length-1){ fy=Y_POS[i+1]; placePiece(); } }
+  else if (e.code==='Space'){ e.preventDefault(); hideActiveShadow(); pieceEl.style.display='none'; captureNow(); }
+});
+
+/* Flow helpers */
+function startRunFromConfig(){
+  resetGameBoard();
+  VARIANT=Config.SCALE.variant; STATE='RUNNING'; onStateChange();
+  // preparar
+  document.getElementById('fretButtons').style.display = (Config.mode==='FRET' ? 'none' : 'none');
+  placed.forEach(row=>row.fill(false)); shadowLayer.innerHTML='';
+  attempt=0; fx=START_X; fy=START_Y; inFlight=false; processing=false; currentSymbol=null;
+  fret = findNextPlayableFret(0); setFretVisualX(__FRET_START_X__ + fret*__FRET_STEP__);
+  plan=computePlanForFret(fret); startRafLoop(); spawnAttempt();
+}
+function finish(){ STATE='FINISHED'; onStateChange(); hidePiece(); }
+function enterFinished(){ STATE='FINISHED'; resetGameBoard(); renderFretButtons(); renderFretMenuVisibility(); onStateChange(); }
+
+/* Init */
+enterFinished();
+
+
+/* ===== SCALE buttons (menu secundario real) ===== */
+(function(){
+  // Ensure config defaults
+  if(!Config.SCALE) Config.SCALE = { scale:'Major (Ionian)', key:'C', variant:'Basic' };
+  if(!Config.SCALE.key) Config.SCALE.key = 'C';
+  if(!Config.SCALE.scale) Config.SCALE.scale = 'Major (Ionian)';
+  if(!Config.SCALE.variant) Config.SCALE.variant = 'Basic';
+  saveCfg();
+
+  // Geometry from user: Y=25px for all; X: 197, 264, 331, 398, 465
+  // Geometry + exact filenames (with spaces) per user's folders
+  // Geometry + new filenames without spaces
+  const SCALE_BTN_SPEC = [
+    { id:'Shape',  x:197,
+      on:'menu_secundarios/menu_SCALE/botones_ON/buttonSCALE_SHAPE_ON.svg',
+      off:'menu_secundarios/menu_SCALE/botones_OFF/buttonSCALE_SHAPE_off.svg',
+      variant:'Basic' },
+    { id:'Roots',  x:264,
+      on:'menu_secundarios/menu_SCALE/botones_ON/buttonSCALE_ROOTS_ON.svg',
+      off:'menu_secundarios/menu_SCALE/botones_OFF/buttonSCALE_ROOTS_off.svg',
+      variant:'Tónica' },
+    { id:'Notes',  x:331,
+      on:'menu_secundarios/menu_SCALE/botones_ON/buttonSCALE_NOTES_ONsvg.svg',
+      off:'menu_secundarios/menu_SCALE/botones_OFF/buttonSCALE_NOTES_off.svg',
+      variant:'Notas' },
+    { id:'Grades', x:398,
+      on:'menu_secundarios/menu_SCALE/botones_ON/buttonSCALE_GRADES_ONsvg.svg',
+      off:'menu_secundarios/menu_SCALE/botones_OFF/buttonSCALE_GRADES_off.svg',
+      variant:'Grados' },
+    { id:'Triads', x:465,
+      on:'menu_secundarios/menu_SCALE/botones_ON/buttonSCALE_TRIADS_ON.svg',
+      off:'menu_secundarios/menu_SCALE/botones_OFF/buttonSCALE_TRIADS_off.svg',
+      variant:'Triads' },
+  ];
+  let scaleBtnMap = {};
+
+  function renderScaleButtons(){
+    const layer = document.getElementById('scaleButtons');
+    layer.innerHTML=''; scaleBtnMap={};
+    SCALE_BTN_SPEC.forEach(spec=>{
+      const im = new Image();
+      im.draggable=false; im.style.left=spec.x+'px'; im.style.top='25px'; im.style.height='32px';
+      im.dataset.id = spec.id; im.alt = spec.id;
+      im.addEventListener('click', ()=> handleScaleButton(spec));
+      layer.appendChild(im); scaleBtnMap[spec.id]=im;
+    });
+    updateScaleButtonsVisual();
+  }
+  window.renderScaleButtons = renderScaleButtons;
+
+  function updateScaleButtonsVisual(){
+    SCALE_BTN_SPEC.forEach(spec=>{
+      const active = (Config.SCALE.variant === spec.variant);
+      scaleBtnMap[spec.id].src = encodeURI(active ? spec.on : spec.off);
+      scaleBtnMap[spec.id].style.opacity = 1;
+    });
+  }
+  window.updateScaleButtonsVisual = updateScaleButtonsVisual;
+
+  function handleScaleButton(spec){
+    if (spec.maybeDisabled && spec.variant==='Triads'){
+      // Not implemented (visual only)
+      return;
+    }
+    // Toggle to this mode; only one active at a time
+    Config.SCALE.variant = spec.variant;
+    saveCfg();
+    updateScaleButtonsVisual();
+    refreshAfterScaleChange(true);
+  }
+
+  function updateScaleButtonsVisibility(){
+    const layer = document.getElementById('scaleButtons');
+    layer.style.display = (STATE==='FINISHED' && Config.mode==='SCALE') ? 'block' : 'none';
+  }
+  window.updateScaleButtonsVisibility = updateScaleButtonsVisibility;
+
+  // Recompute scale board when key/scale change (use existing recompute if present; else fallback simple major-C already in board)
+  if (typeof recomputeScaleBoard === 'function'){
+    recomputeScaleBoard();
+  }
+
+  // Hook into state/mode changes
+  const __osc = window.onStateChange;
+  window.onStateChange = function(){ try{ __osc(); }catch(e){} updateScaleButtonsVisibility(); };
+
+  const __renderFretMenuVisibility = window.renderFretMenuVisibility;
+  window.renderFretMenuVisibility = function(){ try{ __renderFretMenuVisibility(); }catch(e){} updateScaleButtonsVisibility(); };
+
+  // Initial render
+  renderScaleButtons();
+  updateScaleButtonsVisibility();
+  updateScaleButtonsVisual();
+})();
+/* ===== SCALE buttons (menu secundario real) ===== */
+// (inserted above)
+
+/* === Guide button (ex Incógnito) === */
+(function(){
+  const btnGuideImg = document.getElementById('btnGuide');
+  if(!btnGuideImg) return;
+  function updateGuideIcon(){
+    const guideOn = !Config.incognito;
+    btnGuideImg.src = guideOn ? 'botonera/botonera_guia_ON.svg' : 'botonera/botonera_guia_OFF.svg';
+  }
+  btnGuideImg.addEventListener('click', ()=>{
+    Config.incognito = !Config.incognito;
+    saveCfg();
+    updateGuideIcon();
+    updateHUD();
+  });
+  // Also refresh on state changes
+  const __osc = window.onStateChange;
+  window.onStateChange = function(){ try{ __osc(); }catch(e){} updateGuideIcon(); };
+  updateGuideIcon();
+})();
+
+/* === SCALE selectors (clean, based on v1z) === */
+(function(){
+  var SCALES = ['major','natural minor','pentatonica mayor','pentatonica menor','blues major','blues minor','dorian','phrygian','lydian','mixolydian','locrian','harmonic minor','melodic minor'];
+  var KEYS   = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+  if(!window.Config) window.Config = {};
+  if(!Config.SCALE) Config.SCALE = { scale:'major', key:'C', variant:'Basic' };
+  if(!Config.SCALE.scale) Config.SCALE.scale = 'major';
+  if(!Config.SCALE.key)   Config.SCALE.key   = 'C';
+  try{ saveCfg && saveCfg(); }catch(e){}
+
+  var menu  = document.getElementById('scaleMenu');
+  var wrap  = document.getElementById('scaleSelect');
+  var box   = wrap.querySelector('.cs-box');
+  var valueEl = wrap.querySelector('.cs-value');
+  var list  = wrap.querySelector('.cs-list');
+  var selK  = document.getElementById('selKey');
+  var selS  = document.getElementById('selScale');
+
+  function fillKeys(){
+    selK.innerHTML='';
+    KEYS.forEach(k=>{
+      var opt=document.createElement('option'); opt.value=k; opt.textContent=k;
+      if(k===Config.SCALE.key) opt.selected=true;
+      selK.appendChild(opt);
+    });
+  }
+  function buildScaleList(){
+    selS.innerHTML=''; list.innerHTML='';
+    SCALES.forEach(v=>{
+      var opt=document.createElement('option'); opt.value=v; opt.textContent=v;
+      if(v===Config.SCALE.scale) opt.selected=true; selS.appendChild(opt);
+      var li=document.createElement('li'); li.textContent=v; if(v===Config.SCALE.scale) li.classList.add('active');
+      li.addEventListener('click', function(){
+        Config.SCALE.scale = v; try{ saveCfg(); }catch(e){}
+        try{ refreshAfterScaleChange(); }catch(e){}
+        close(); buildScaleList(); // rebuild to reflect .active
+      });
+      list.appendChild(li);
+    });
+    valueEl.textContent = Config.SCALE.scale;
+  }
+
+  function updateVisibility(){
+    var show = (typeof STATE!=='undefined' && STATE==='FINISHED' && Config && Config.mode==='SCALE');
+    menu.style.display = show ? 'block' : 'none';
+    menu.setAttribute('aria-hidden', show ? 'false' : 'true');
+  }
+
+  function open(){ wrap.setAttribute('aria-expanded','true'); }
+  function close(){ wrap.setAttribute('aria-expanded','false'); }
+  function toggle(){ (wrap.getAttribute('aria-expanded')==='true') ? close() : open(); }
+
+  // events
+  box.addEventListener('mousedown', function(e){ e.preventDefault(); }, true);
+  box.addEventListener('click', function(e){ e.stopPropagation(); toggle(); });
+  document.addEventListener('click', function(e){ if(!wrap.contains(e.target)) close(); });
+  selK.addEventListener('change', function(){
+    Config.SCALE.key = selK.value; try{ saveCfg(); }catch(e){}
+    try{ refreshAfterScaleChange(); }catch(e){}
+  });
+
+  // init
+  fillKeys(); buildScaleList(); updateVisibility();
+
+  // hook visibility with state changes
+  var __osc = window.onStateChange;
+  window.onStateChange = function(){ try{ __osc && __osc(); }catch(e){} updateVisibility(); };
+})();
+
+/* === SCALE board computation (keys + scales → isTonic/inScale), clean === */
+(function(){
+  var KEY_TO_PC = {'C':0,'C#':1,'Db':1,'D':2,'D#':3,'Eb':3,'E':4,'F':5,'F#':6,'Gb':6,'G':7,'G#':8,'Ab':8,'A':9,'A#':10,'Bb':10,'B':11};
+  var MODE_TO_INTERVALS = {
+    'major':[0,2,4,5,7,9,11],
+    'natural minor':[0,2,3,5,7,8,10],
+    'pentatonica mayor':[0,2,4,7,9],
+    'pentatonica menor':[0,3,5,7,10],
+    'blues major':[0,2,3,4,7,9],
+    'blues minor':[0,3,5,6,7,10],
+    'dorian':[0,2,3,5,7,9,10],
+    'phrygian':[0,1,3,5,7,8,10],
+    'lydian':[0,2,4,6,7,9,11],
+    'mixolydian':[0,2,4,5,7,9,10],
+    'locrian':[0,1,3,5,6,8,10],
+    'harmonic minor':[0,2,3,5,7,8,11],
+    'melodic minor':[0,2,3,5,7,9,11]
+  };
+  var OPEN_PC = [4,11,7,2,9,4]; // E B G D A E
+
+  window.refreshAfterScaleChange = function(silent){
+    try{ recomputeScaleBoard(); if(typeof renderScaleGuide==='function') renderScaleGuide(); if(typeof updateHUD==='function') updateHUD(); if(STATE==='RUNNING' && typeof computePlanForFret==='function'){ plan = computePlanForFret(fret); } }catch(e){}
+    if(!silent){} // no logs
+  };
+
+  window.recomputeScaleBoard = function(){
+    try{
+      // clear
+      for (var r=0;r<6;r++){ for (var c=0;c<13;c++){ isTonic[r][c]=false; inScale[r][c]=false; } }
+      if (!Config || !Config.SCALE) return;
+      var tonic = KEY_TO_PC[Config.SCALE.key] || 0;
+      var ivals = MODE_TO_INTERVALS[Config.SCALE.scale] || MODE_TO_INTERVALS['major'];
+      var inSet = {}; for (var i=0;i<ivals.length;i++) inSet[(tonic + ivals[i]) % 12] = true;
+      for (var r=0;r<6;r++){
+        for (var c=0;c<13;c++){
+          var pc = (OPEN_PC[r] + c) % 12;
+          if (pc===tonic) isTonic[r][c]=true;
+          if (inSet[pc]) inScale[r][c]=true;
+        }
+      }
+    }catch(e){}
+  };
+
+  // Recompute on load and when entering FINISHED in SCALE
+  try{ recomputeScaleBoard(); }catch(e){}
+  var __osc2 = window.onStateChange;
+  window.onStateChange = function(){
+    try{ __osc2 && __osc2(); }catch(e){}
+    try{ if (STATE==='FINISHED' && Config && Config.mode==='SCALE'){ recomputeScaleBoard(); renderScaleGuide && renderScaleGuide(); } }catch(e){}
+  };
+})();
+
+/* === Ensure plan uses the current scale when starting a run === */
+(function(){
+  var __start = window.startRunFromConfig;
+  window.startRunFromConfig = function(){
+    try{ if(typeof recomputeScaleBoard==='function') recomputeScaleBoard(); }catch(e){}
+    return __start.apply(this, arguments);
+  };
+})();
+
+
+(function(){
+  try{
+    var b = window.btnGuide || document.getElementById('btnGuide');
+    if (b && !b.__guideHooked){
+      b.__guideHooked = true;
+      var __old = b.onclick;
+      b.onclick = function(){
+        if (typeof __old === 'function') try{ __old.apply(this, arguments); }catch(e){}
+        try{ if (typeof renderScaleGuide==='function') renderScaleGuide(); }catch(e){}
+      };
+    }
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

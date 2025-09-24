@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 844 390">
+  <!-- Generator: Adobe Illustrator 29.3.1, SVG Export Plug-In . SVG Version: 2.1.0 Build 151)  -->
+  <defs>
+    <style>
+      .st0 {
+        isolation: isolate;
+      }
+
+      .st1 {
+        mix-blend-mode: multiply;
+      }
+
+      .st2 {
+        fill: #f8f8f8;
+      }
+
+      .st3 {
+        fill: #6a6e6f;
+      }
+
+      .st4 {
+        fill: #333;
+      }
+    </style>
+  </defs>
+  <g class="st0">
+    <g id="Capa_1">
+      <rect class="st2" width="844" height="390"/>
+      <g>
+        <circle class="st3" cx="292" cy="353.2" r="2"/>
+        <circle class="st3" cx="388" cy="353.2" r="2"/>
+        <circle class="st3" cx="484" cy="353.2" r="2"/>
+        <circle class="st3" cx="628" cy="350.3" r="2"/>
+        <circle class="st3" cx="628" cy="358.1" r="2"/>
+        <circle class="st3" cx="196" cy="353.2" r="2"/>
+        <g class="st1">
+          <g>
+            <rect class="st4" x="795.9" y="154" width=".3" height="175"/>
+            <g>
+              <rect class="st4" x="747.9" y="156.2" width=".3" height="172.4"/>
+              <rect class="st4" x="699.9" y="156.2" width=".3" height="172.4"/>
+              <rect class="st4" x="651.8" y="156.2" width=".3" height="172.4"/>
+              <rect class="st4" x="603.8" y="156.2" width=".3" height="172.4"/>
+              <rect class="st4" x="555.8" y="156.2" width=".3" height="172.4"/>
+              <rect class="st4" x="507.8" y="156.2" width=".3" height="172.4"/>
+              <rect class="st4" x="459.8" y="156.2" width=".3" height="172.4"/>
+              <rect class="st4" x="411.8" y="156.2" width=".3" height="172.4"/>
+              <rect class="st4" x="363.8" y="156.2" width=".3" height="172.4"/>
+              <rect class="st4" x="315.8" y="156.2" width=".3" height="172.4"/>
+              <rect class="st4" x="267.8" y="156.2" width=".3" height="172.4"/>
+              <rect class="st4" x="219.8" y="156.2" width=".3" height="172.4"/>
+              <rect class="st4" x="171.8" y="156.2" width=".3" height="172.4"/>
+              <rect class="st4" x="123.8" y="156.2" width=".3" height="172.4"/>
+              <rect class="st4" x="73" y="156.2" width="3" height="172.4"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
